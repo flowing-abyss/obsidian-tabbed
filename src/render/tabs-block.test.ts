@@ -1193,13 +1193,7 @@ describe('TabsBlock source-mode controls', () => {
       const frame = document.createElement('iframe');
       document.body.append(frame);
       const foreignDocument = required(frame.contentDocument, 'Expected a second document');
-      const foreignWindow = required(foreignDocument.defaultView, 'Expected a second window');
       const target = foreignDocument.createElement('span');
-      // The mocks install Obsidian extensions only in the main window. Supply the
-      // documented cross-window check on this real second-window node.
-      target.instanceOf = function <T>(type: new () => T): this is T {
-        return type.name === 'Element' && target instanceof foreignWindow.Element;
-      };
       const { block, container, blockHost } = await sourceBlock(async () => undefined, {
         settings: { ...DEFAULT_SETTINGS, doubleClickToEdit: true },
       });
@@ -2373,7 +2367,8 @@ describe('tab command buttons', () => {
       'tab: A\nFirst\ntab: B\nbutton:\n  - New | example:create\nSecond',
     );
     expect(button.closest('[role=tab]')).toBeNull();
-    expect(button.getAttribute('aria-label')).toContain('Action example:create');
+    expect(button.getAttribute('aria-label')).toBe('New (Action example:create)');
+    expect(button.hasAttribute('title')).toBe(false);
     expect(rendered).not.toContain('Second');
     expect(run).not.toHaveBeenCalled();
     button.click();
@@ -2393,6 +2388,8 @@ describe('tab command buttons', () => {
       'left\ntab: A\nbutton: 🔎\n  - one\n  - Custom | two\n  - missing\nBody',
     );
     expect(button.textContent).toBe('🔎');
+    expect(button.getAttribute('aria-label')).toBe('Commands for A');
+    expect(button.hasAttribute('title')).toBe(false);
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
     button.click();
     const menu = constructed.mock.instances[0];

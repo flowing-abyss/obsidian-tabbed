@@ -80,7 +80,7 @@ export function createCommandPair(
     tooltip = `Commands for ${title}`;
     bindMenu({ ...context, button, config });
   }
+  // Obsidian shows aria-label on hover. A title would also trigger Chromium's tooltip.
   button.setAttribute('aria-label', tooltip);
-  button.title = tooltip;
   return pair;
 }

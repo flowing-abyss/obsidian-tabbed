@@ -44,7 +44,10 @@ export const config: WebdriverIO.Config = {
     browserVersion: appVersion,
     platformName: 'Android',
     'appium:automationName': 'UiAutomator2',
-    'appium:avd': 'obsidian_test',
+    // Select the test device explicitly when several emulators are running.
+    ...(env['ANDROID_UDID']
+      ? { 'appium:udid': env['ANDROID_UDID'] }
+      : { 'appium:avd': 'obsidian_test' }),
     // wdio-obsidian-service resets Obsidian itself between tests when needed,
     // so a full app reset per test isn't necessary and would slow things down.
     'appium:noReset': true,

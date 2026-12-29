@@ -435,7 +435,7 @@ describe('Tabbed in a real Obsidian vault', () => {
           const settleOverflow = async (): Promise<number | null> => {
             const scroller = element.closest('.markdown-preview-view, .cm-scroller');
             const deadline = performance.now() + 2000;
-            let overflow: number | null = null;
+            let overflow: number | null;
             do {
               await new Promise<void>((resolve) => {
                 window.requestAnimationFrame(() => {
@@ -532,10 +532,19 @@ describe('Tabbed in a real Obsidian vault', () => {
       (await obsidianPage.read(FIXTURE)).includes('tab: Overview edited E2E'),
     );
 
-    await browser.executeObsidian(({ app, obsidian }) => {
-      app.workspace.getActiveViewOfType(obsidian.MarkdownView)?.editor.focus();
-    });
-    await browser.keys([Key.Ctrl, 'z']);
+    if (browser.isMobile) {
+      // Android's soft keyboard does not reliably forward Ctrl+Z to CodeMirror.
+      await browser.executeObsidian(({ app, obsidian }) => {
+        const view = app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+        if (view === null) throw new Error('Missing editor for Undo');
+        view.editor.undo();
+      });
+    } else {
+      await browser.executeObsidian(({ app, obsidian }) => {
+        app.workspace.getActiveViewOfType(obsidian.MarkdownView)?.editor.focus();
+      });
+      await browser.keys([Key.Ctrl, 'z']);
+    }
     await browser.waitUntil(async () => {
       const current = await rootAt(0);
       const tabs = await directTabs(current);
@@ -757,11 +766,20 @@ describe('Tab command buttons', () => {
     });
   });
 
+  it('leaves tooltips to Obsidian for both command and menu buttons', async () => {
+    const buttons = await visibleElements('.tabbed__command');
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(await button.getAttribute('aria-label')).toBeTruthy();
+      expect(await button.getAttribute('title')).toBeNull();
+    }
+  });
+
   it('runs one command or a menu choice without changing the selected tab', async () => {
     const root = await rootAt(0);
     const runs = async () => browser.execute(() => document.body.dataset['tabbedRuns']);
     expect(await runs()).toBe('');
-    await root.$('.tabbed__command').click();
+    await root.$('.tabbed__command:has(+ [data-tab-index="1"])').click();
     await browser.waitUntil(async () => (await runs()) === 'button-first');
     await root.$('[aria-haspopup="menu"]').click();
     const item = browser.$(
@@ -800,6 +818,8 @@ describe('Tab command buttons', () => {
       ),
     );
     await browser.waitUntil(async () => (await visibleElements('.tabbed__command')).length === 3);
-    await expect((await rootAt(0)).$('.tabbed__command')).toHaveText('Go');
+    await expect((await rootAt(0)).$('.tabbed__command:has(+ [data-tab-index="0"])')).toHaveText(
+      'Go',
+    );
   });
 });

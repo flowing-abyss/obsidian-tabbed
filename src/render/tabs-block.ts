@@ -41,6 +41,11 @@ interface DeferredCompletion {
   readonly resolve: () => void;
 }
 
+// Elements adopted from a pop-out can retain a different window's prototype.
+function isElement(target: EventTarget | null): target is Element {
+  return target !== null && 'nodeType' in target && target.nodeType === Node.ELEMENT_NODE;
+}
+
 function createDeferredCompletion(): DeferredCompletion {
   let resolvePromise: (() => void) | undefined;
   const promise = new Promise<void>((resolve) => {
@@ -493,11 +498,11 @@ export class TabsBlock extends MarkdownRenderChild {
       }
     });
     interactions.registerDomEvent(this.rootEl, 'dblclick', (event) => {
-      const target = event.target as Node | null;
+      const { target } = event;
       if (
         this.locatorValue !== null &&
         this.settings.doubleClickToEdit &&
-        target?.instanceOf(Element) === true &&
+        isElement(target) &&
         this.bodyCache.get(this.selection)?.panelEl.contains(target) === true
       ) {
         this.editTab(this.selection);
@@ -506,8 +511,8 @@ export class TabsBlock extends MarkdownRenderChild {
   }
 
   private actionFromEvent(event: MouseEvent): 'add' | 'edit' | null {
-    const target = event.target as Node | null;
-    if (this.locatorValue === null || target?.instanceOf(Element) !== true) {
+    const { target } = event;
+    if (this.locatorValue === null || !isElement(target)) {
       return null;
     }
     const actionEl = target.closest<HTMLElement>('[data-tab-action]');
@@ -519,8 +524,8 @@ export class TabsBlock extends MarkdownRenderChild {
   }
 
   private tabIndexFromEvent(event: Event): number | null {
-    const target = event.target as Node | null;
-    if (target?.instanceOf(Element) !== true) {
+    const { target } = event;
+    if (!isElement(target)) {
       return null;
     }
     const tab = target.closest<HTMLElement>('.tabbed__tab');
