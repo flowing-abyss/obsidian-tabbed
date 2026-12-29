@@ -11,18 +11,33 @@ overrides:
   # Glob 13 has no backport for this traversal-cancellation vulnerability. Mocha
   # and Appium use the compatible sync/async APIs retained by Glob 14.
   # https://github.com/advisories/GHSA-3g3m-2fjr-6pw4
-  'glob@13': 14.0.5
-  # Fix globparts amplification without changing legacy Minimatch 3/9 consumers.
-  # https://github.com/advisories/GHSA-g3hv-75wg-m249
-  'minimatch@10': 11.0.8
+  'glob@13': '^14.0.6'
+  # Limit the glob parser upgrade to consumers with the modern API.
+  'minimatch@9': '^11.0.10'
+  'minimatch@10': '^11.0.10'
+  # Appium 3 and its utilities pin older versions of these packages.
+  'appium>ws': '^8.23.0'
+  '@appium/support>jsftp': '^3.1.0'
+  'semver@7.8.5': '^7.8.6'
+  'axios@1.20.0': '^1.22.0'
+  # The Android test harness only uses tar.create() to package its vault.
+  'wdio-obsidian-service>tar': '^8.1.12'
+  # WebdriverIO uses Cheerio 1, which still selects older parser versions.
+  'cheerio>encoding-sniffer': '^1.0.2'
+  'parse5@7': '^8.1.1'
+  'css-what@6': '^8.1.0'
+  'domutils@3': '4.1.2'
+
+# Cheerio's selector engine still imports isTag through domutils.
+# Remove this re-export when Cheerio supports domutils 4.
+patchedDependencies:
+  domutils@4.1.2: patches/domutils@4.1.2.patch
 
 allowBuilds:
   # webdriverio's Firefox/Edge driver managers — Obsidian is Electron/Chromium-only,
   # neither is ever invoked, and both would just try to download a browser driver.
-  '@parcel/watcher': false
   edgedriver: false
   geckodriver: false
   appium: true
   classic-level: true
   esbuild: true
-  unrs-resolver: true

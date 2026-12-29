@@ -6,7 +6,9 @@ pnpm-lock.yaml
 
 # Local development artifacts — intentionally untracked and not formatter input.
 /docs/superpowers/
+/docs/worktree-archive/
 /dev-vault-tabs/
+/.obsidian-cache/
 
 # Vendored skill library — not ours to reformat.
 .ai/skills/

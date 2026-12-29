@@ -17,6 +17,8 @@ export default defineConfig(
     'node_modules',
     'dist',
     'coverage',
+    'docs/worktree-archive',
+    '.obsidian-cache',
     'esbuild.config.mjs',
     'version-bump.mjs',
     'versions.json',
