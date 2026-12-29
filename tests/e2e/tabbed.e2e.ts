@@ -511,6 +511,21 @@ describe('Tabbed in a real Obsidian vault', () => {
   });
 
   it('saves a modal edit, persists the rendered title, and restores it with Undo', async () => {
+    // Saving and undoing both replace the tab DOM. Read the visible title in
+    // one browser call so no element handle outlives the render it came from.
+    const waitForTitle = async (expected: string): Promise<void> => {
+      await browser.waitUntil(
+        () =>
+          browser.execute((title) => {
+            const first = Array.from(
+              document.querySelectorAll<HTMLElement>('.tabbed__tab[data-tab-index="0"]'),
+            ).find((tab) => tab.checkVisibility({ visibilityProperty: true }));
+            return first?.innerText.trim() === title;
+          }, expected),
+        { timeoutMsg: `Expected first visible tab title to be "${expected}"` },
+      );
+    };
+
     const outer = await rootAt(0);
     await clickTab(outer, 0);
     const action = outer.$(':scope > .tabbed__list > [data-tab-action="edit"]');
@@ -523,11 +538,7 @@ describe('Tabbed in a real Obsidian vault', () => {
     await browser.keys('Escape');
     await modal.waitForExist({ reverse: true });
 
-    await browser.waitUntil(async () => {
-      const current = await rootAt(0);
-      const tabs = await directTabs(current);
-      return (await tabs[0]?.getText()) === 'Overview edited E2E';
-    });
+    await waitForTitle('Overview edited E2E');
     await browser.waitUntil(async () =>
       (await obsidianPage.read(FIXTURE)).includes('tab: Overview edited E2E'),
     );
@@ -545,11 +556,7 @@ describe('Tabbed in a real Obsidian vault', () => {
       });
       await browser.keys([Key.Ctrl, 'z']);
     }
-    await browser.waitUntil(async () => {
-      const current = await rootAt(0);
-      const tabs = await directTabs(current);
-      return (await tabs[0]?.getText()) === 'Overview';
-    });
+    await waitForTitle('Overview');
     await browser.waitUntil(async () =>
       (await obsidianPage.read(FIXTURE)).includes('tab: Overview\n'),
     );
