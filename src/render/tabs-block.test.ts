@@ -2362,6 +2362,21 @@ describe('tab command buttons', () => {
     return { ...result, button, run, rendered };
   }
 
+  it('keeps the active edge on the selected pair when commands run or tabs change', async () => {
+    const { block, button, container } = commandBlock(
+      'tab: A\nbutton: Add\n  - one\nFirst\ntab: B\nbutton: Edit\n  - two\nSecond\ntab: C\nThird',
+    );
+    const activePair = () => container.querySelector('.tabbed__pair.is-active');
+    expect(activePair()).toBe(button.parentElement);
+    await block.activate(1);
+    button.click();
+    expect(activePair()).toBe(block.tabElements[1]?.parentElement);
+    await block.activate(2);
+    expect(activePair()).toBeNull();
+    expect(container.querySelector('.tabbed__list.is-active')).toBeNull();
+    block.unload();
+  });
+
   it('runs only on click without selecting or loading the inactive panel', async () => {
     const { button, run, rendered, block } = commandBlock(
       'tab: A\nFirst\ntab: B\nbutton:\n  - New | example:create\nSecond',

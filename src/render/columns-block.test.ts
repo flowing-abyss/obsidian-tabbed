@@ -308,7 +308,8 @@ describe('ColumnsBlock visible rendering', () => {
     expect(root.hasAttribute('aria-label')).toBe(false);
     expect(root.tabIndex).toBe(0);
     const grid = element(root, ':scope > .tabbed-columns__grid');
-    expect(grid.style.gridTemplateColumns).toBe(
+    expect(grid.style.gridTemplateColumns).toBe('');
+    expect(grid.style.getPropertyValue('--tabbed-column-tracks')).toBe(
       'minmax(var(--tabbed-column-min-width), 1.5fr) minmax(var(--tabbed-column-min-width), 0.5fr)',
     );
     const columns = grid.querySelectorAll(':scope > .tabbed-columns__column');

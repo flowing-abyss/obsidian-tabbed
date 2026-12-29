@@ -786,7 +786,7 @@ describe('Tab command buttons', () => {
     const root = await rootAt(0);
     const runs = async () => browser.execute(() => document.body.dataset['tabbedRuns']);
     expect(await runs()).toBe('');
-    await root.$('.tabbed__command:has(+ [data-tab-index="1"])').click();
+    await root.$('.tabbed__command:not([aria-haspopup])').click();
     await browser.waitUntil(async () => (await runs()) === 'button-first');
     await root.$('[aria-haspopup="menu"]').click();
     const item = browser.$(
@@ -825,7 +825,7 @@ describe('Tab command buttons', () => {
       ),
     );
     await browser.waitUntil(async () => (await visibleElements('.tabbed__command')).length === 3);
-    await expect((await rootAt(0)).$('.tabbed__command:has(+ [data-tab-index="0"])')).toHaveText(
+    await expect((await rootAt(0)).$('.tabbed__pair:first-child > .tabbed__command')).toHaveText(
       'Go',
     );
   });

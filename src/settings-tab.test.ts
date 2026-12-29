@@ -332,6 +332,10 @@ describe('styles', () => {
       expect(declaration(rules, root, 'flex-direction')).toBe(rootDirection);
       expect(declaration(rules, list, 'flex-direction')).toBe(listDirection);
       expect(declaration(rules, tab, 'box-shadow')).toBe(activeEdge);
+      const pair = list.createDiv({ cls: 'tabbed__pair is-active' });
+      expect(declaration(rules, pair, 'box-shadow')).toBe(activeEdge);
+      pair.removeClass('is-active');
+      expect(declaration(rules, pair, 'box-shadow')).toBe('');
       expect(declaration(rules, panel, 'padding')).toBe('var(--tabbed-content-padding)');
       expect(declaration(rules, panel, 'max-height')).toBe('var(--tabbed-content-max-height)');
     },

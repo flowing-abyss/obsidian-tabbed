@@ -46,6 +46,14 @@ function isElement(target: EventTarget | null): target is Element {
   return target !== null && 'nodeType' in target && target.nodeType === Node.ELEMENT_NODE;
 }
 
+function setTabSelected(tab: HTMLElement, selected: boolean): void {
+  tab.toggleClass('is-active', selected);
+  const pair = tab.parentElement;
+  if (pair?.hasClass('tabbed__pair') === true) pair.toggleClass('is-active', selected);
+  tab.setAttribute('aria-selected', String(selected));
+  tab.setAttribute('tabindex', selected ? '0' : '-1');
+}
+
 function createDeferredCompletion(): DeferredCompletion {
   let resolvePromise: (() => void) | undefined;
   const promise = new Promise<void>((resolve) => {
@@ -720,9 +728,7 @@ export class TabsBlock extends MarkdownRenderChild {
   private updateTabState(panel: HTMLElement | null): void {
     for (const [index, tab] of this.tabs.entries()) {
       const selected = index === this.selection;
-      tab.toggleClass('is-active', selected);
-      tab.setAttribute('aria-selected', String(selected));
-      tab.setAttribute('tabindex', selected ? '0' : '-1');
+      setTabSelected(tab, selected);
       if (selected && panel !== null) {
         tab.setAttribute('aria-controls', panel.id);
       } else {

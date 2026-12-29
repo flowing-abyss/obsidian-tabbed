@@ -58,6 +58,7 @@
   flex: 0 0 auto;
   min-width: 0;
   overflow: hidden;
+  color: var(--text-muted);
   border-radius: var(--radius-s);
 }
 
@@ -80,9 +81,7 @@
   box-shadow: none;
 }
 
-.tabbed
-  > [class~='tabbed__list']
-  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
+.tabbed > [class~='tabbed__list'] > :is([class~='tabbed__tab'], [class~='tabbed__pair']).is-active {
   color: var(--text-normal);
   background: var(--background-primary);
   box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--interactive-accent);
@@ -90,19 +89,19 @@
 
 .tabbed[class~='tabbed--bottom']
   > [class~='tabbed__list']
-  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
+  > :is([class~='tabbed__tab'], [class~='tabbed__pair']).is-active {
   box-shadow: inset 0 var(--border-width) 0 var(--interactive-accent);
 }
 
 .tabbed[class~='tabbed--left']
   > [class~='tabbed__list']
-  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
+  > :is([class~='tabbed__tab'], [class~='tabbed__pair']).is-active {
   box-shadow: inset calc(-1 * var(--border-width)) 0 0 var(--interactive-accent);
 }
 
 .tabbed[class~='tabbed--right']
   > [class~='tabbed__list']
-  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
+  > :is([class~='tabbed__tab'], [class~='tabbed__pair']).is-active {
   box-shadow: inset var(--border-width) 0 0 var(--interactive-accent);
 }
 
@@ -131,10 +130,6 @@
   height: auto;
   color: inherit;
   border-radius: 0;
-}
-
-.tabbed [class~='tabbed__pair']:not(:has(> .is-active)) {
-  color: var(--text-muted);
 }
 
 .tabbed [class~='tabbed__pair'] > :is(:hover, [aria-expanded='true']) {
@@ -284,6 +279,7 @@
 
 .tabbed-columns > [class~='tabbed-columns__grid'] {
   display: grid;
+  grid-template-columns: var(--tabbed-column-tracks);
   gap: var(--size-4-4);
   min-width: 0;
 }
@@ -294,7 +290,7 @@
 }
 
 .tabbed-columns.is-stacked > [class~='tabbed-columns__grid'] {
-  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .tabbed-columns [class~='tabbed-columns__column'],

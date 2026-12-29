@@ -86,9 +86,10 @@ export class ColumnsBlock extends MarkdownRenderChild {
   }
 
   override onload(): void {
-    this.gridEl.style.gridTemplateColumns = gridTrackList(
+    const tracks = gridTrackList(
       normalizeColumnWeights(this.parsedDocument.columns.map((column) => column.weight)),
     );
+    this.gridEl.style.setProperty('--tabbed-column-tracks', tracks);
     this.parsedDocument.columns.forEach((column, index) => {
       const columnEl = this.gridEl.createDiv({ cls: 'tabbed-columns__column' });
       if (column.title.trim() !== '') {
