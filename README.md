@@ -24,6 +24,24 @@ Only the selected tab body is rendered.
 
 Tab titles support Markdown, and active tab bodies can contain any Markdown content, including nested `tabs` blocks.
 
+## Tab buttons
+
+Put `button:` directly after `tab:` to add a command beside the title. Click the magnifying glass to open the quick switcher without switching tabs.
+
+````markdown
+```tabs
+tab: Notes
+button: 🔍
+  - switcher:open
+Recent notes.
+
+tab: Tasks
+Today's tasks.
+```
+````
+
+Leave `button:` empty for a plus icon. List multiple commands to show a menu.
+
 ## Columns
 
 Create equal columns with a fenced `columns` block:
