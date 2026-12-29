@@ -3,7 +3,10 @@ import { formatError, logError } from '../diagnostics.js';
 import type { TabbedSettings } from '../settings.js';
 import type { SourceMutationAuthority } from '../source/mutation-authority.js';
 import { replaceLocatedBlock } from '../source/source-mutations.js';
+import { commandMarker, formatButton } from '../tabs/tab-button.js';
+import type { ButtonSource, LineEnding } from '../tabs/tab-model.js';
 import { replaceTab } from '../tabs/tab-operations.js';
+import { ButtonEditor } from './button-editor.js';
 import { TabEditorComponent, type TextTransform } from './tab-editor-component.js';
 import {
   indentSelection,
@@ -23,6 +26,8 @@ import {
 
 export interface TabEditorRequest {
   readonly authority: SourceMutationAuthority;
+  readonly button?: ButtonSource;
+  readonly ending?: LineEnding;
   readonly index: number;
   readonly title: string;
   readonly content: string;
@@ -32,6 +37,7 @@ export interface TabEditorRequest {
 type SaveBoundary = 'autosave' | 'manual' | 'close';
 
 interface SaveSnapshot {
+  readonly prefix: string;
   readonly session: number;
   readonly revision: number;
   readonly title: string;
@@ -48,6 +54,14 @@ interface ToolbarAction {
   readonly transform: TextTransform;
 }
 
+function snapshotContent(snapshot: SaveSnapshot, ending: LineEnding): string {
+  const { prefix, content } = snapshot;
+  if (prefix === '' || content === '') return prefix + content;
+  const breakLine = prefix.endsWith('\n') ? '' : ending;
+  const separate = commandMarker.test(content) ? ending : '';
+  return prefix + breakLine + separate + content;
+}
+
 const SAVE_FAILURE = 'Could not save tab changes.';
 
 export class TabEditorModal extends Modal {
@@ -57,13 +71,14 @@ export class TabEditorModal extends Modal {
   private editor: TabEditorComponent | null = null;
   private titleInput: HTMLInputElement | null = null;
   private debounceId: number | null = null;
-  private current: SaveSnapshot = { session: 0, revision: 0, title: '', content: '' };
+  private current: SaveSnapshot = { prefix: '', session: 0, revision: 0, title: '', content: '' };
   private session = 0;
   private nextRevision = 0;
   private savedRevision = 0;
   private failedKey: string | null = null;
   private generation = 0;
   private disposed = false;
+  private editingButton = false;
   private tail: Promise<void> = Promise.resolve();
   private readonly pending = new Map<string, PendingSave>();
 
@@ -75,6 +90,7 @@ export class TabEditorModal extends Modal {
   openFor(request: TabEditorRequest): void {
     this.request = request;
     this.disposed = false;
+    this.editingButton = false;
     this.session += 1;
     this.nextRevision = 0;
     this.savedRevision = 0;
@@ -83,6 +99,7 @@ export class TabEditorModal extends Modal {
       session: this.session,
       revision: 0,
       title: request.title,
+      prefix: request.button?.prefix ?? '',
       content: request.content,
     };
     this.open();
@@ -111,6 +128,7 @@ export class TabEditorModal extends Modal {
       this.changeCurrent(titleInput.value, this.current.content);
     });
 
+    this.addButtonEditor(owner, request);
     const settings = this.getSettings();
     if (settings.showEditorToolbar) {
       this.addToolbar(owner, settings);
@@ -168,12 +186,16 @@ export class TabEditorModal extends Modal {
     this.close();
   }
 
-  private changeCurrent(title: string, content: string): void {
-    if (title === this.current.title && content === this.current.content) {
+  private changeCurrent(title: string, content: string, prefix = this.current.prefix): void {
+    if (
+      title === this.current.title &&
+      content === this.current.content &&
+      prefix === this.current.prefix
+    ) {
       return;
     }
     this.nextRevision += 1;
-    this.current = { session: this.session, revision: this.nextRevision, title, content };
+    this.current = { session: this.session, revision: this.nextRevision, title, content, prefix };
     this.restartDebounce();
   }
 
@@ -184,7 +206,7 @@ export class TabEditorModal extends Modal {
 
   private restartDebounce(): void {
     this.clearDebounce();
-    if (this.disposed) {
+    if (this.disposed || this.editingButton) {
       return;
     }
     const snapshot = this.current;
@@ -248,7 +270,7 @@ export class TabEditorModal extends Modal {
       const result = replaceLocatedBlock(request.authority.locator, (document) =>
         replaceTab(document, request.index, {
           title: snapshot.title,
-          content: snapshot.content,
+          content: snapshotContent(snapshot, request.ending ?? '\n'),
         }),
       );
       if (!result.ok) {
@@ -292,6 +314,32 @@ export class TabEditorModal extends Modal {
       index: request.index,
       revision: snapshot.revision,
       ...detail,
+    });
+  }
+
+  private addButtonEditor(owner: Component, request: TabEditorRequest): void {
+    const controls = owner.addChild(
+      new ButtonEditor({
+        app: this.app,
+        parent: this.contentEl,
+        value: request.button,
+        change: (value) => {
+          this.editingButton = true;
+          this.changeCurrent(
+            this.current.title,
+            this.current.content,
+            formatButton(value, request.ending ?? '\n'),
+          );
+        },
+      }),
+    );
+    // A source transaction replaces the live block and closes its modal. Keep
+    // multi-step edits together while focus moves between controls and the picker.
+    owner.registerDomEvent(this.contentEl, 'focusin', (event) => {
+      const inside = controls.section.contains(event.target as Node);
+      if (this.editingButton === inside) return;
+      this.editingButton = inside;
+      if (this.current.revision > this.savedRevision) this.restartDebounce();
     });
   }
 

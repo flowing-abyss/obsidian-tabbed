@@ -14,6 +14,7 @@ import { RecencyOrder } from '../tabs/recency-order.js';
 import type { SelectionMemory } from '../tabs/selection-memory.js';
 import type { ParsedTabsDocument } from '../tabs/tab-model.js';
 import { literalTabsDocument, parseTabsSource } from '../tabs/tab-parser.js';
+import { createCommandPair } from './command-button.js';
 import { findOwningMarkdownView } from './find-owning-view.js';
 import { renderMarkdown, type RenderMarkdown } from './markdown-renderer.js';
 import { RenderScope } from './render-scope.js';
@@ -153,6 +154,10 @@ export class TabsBlock extends MarkdownRenderChild {
 
   get tabElements(): readonly HTMLElement[] {
     return this.tabs;
+  }
+
+  editTab(index: number): void {
+    this.host.editTab(this, index);
   }
 
   captureMutationAuthority(): SourceMutationAuthority | null {
@@ -364,7 +369,13 @@ export class TabsBlock extends MarkdownRenderChild {
 
   private renderTitlesAndAction(): void {
     this.tabs = this.parsedDocument.tabs.map((tab, index) => {
-      const button = this.listEl.createEl('button', {
+      const child = this.addChild(new RenderScope());
+      this.titleChildren.push(child);
+      const parent =
+        tab.button !== undefined
+          ? createCommandPair(this.listEl, tab.button, tab.title, { app: this.app, scope: child })
+          : this.listEl;
+      const button = parent.createEl('button', {
         cls: 'tabbed__tab',
         attr: {
           id: `tabbed-${this.instanceId}-tab-${index}`,
@@ -374,8 +385,7 @@ export class TabsBlock extends MarkdownRenderChild {
         },
       });
       const title = button.createSpan({ cls: 'tabbed__title' });
-      const child = this.addChild(new RenderScope());
-      this.titleChildren.push(child);
+
       this.renderTitle(tab.title, title, child, index).catch((error: unknown) => {
         logError('Could not finish rendering tab title', this.errorContext(index, error));
       });
@@ -431,7 +441,7 @@ export class TabsBlock extends MarkdownRenderChild {
         return;
       }
       if (action === 'edit') {
-        this.host.editTab(this, this.selection);
+        this.editTab(this.selection);
         return;
       }
       const index = this.tabIndexFromEvent(event);
@@ -490,7 +500,7 @@ export class TabsBlock extends MarkdownRenderChild {
         target?.instanceOf(Element) === true &&
         this.bodyCache.get(this.selection)?.panelEl.contains(target) === true
       ) {
-        this.host.editTab(this, this.selection);
+        this.editTab(this.selection);
       }
     });
   }
@@ -559,7 +569,13 @@ export class TabsBlock extends MarkdownRenderChild {
       },
     });
     const body = this.addChild(
-      new TabBody(this.app, panelEl, tab.content, this.sourcePath, this.renderer),
+      new TabBody(
+        this.app,
+        panelEl,
+        tab.button?.body ?? tab.content,
+        this.sourcePath,
+        this.renderer,
+      ),
     );
     const entry: CachedBodyEntry = { index, panelEl, body, renderPromise: completion.promise };
     this.bodyCache.set(index, entry);

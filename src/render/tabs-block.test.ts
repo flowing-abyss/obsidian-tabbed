@@ -4,7 +4,7 @@ import {
   type MarkdownSectionInformation,
   type App as ObsidianApp,
 } from 'obsidian';
-import { App, MarkdownView } from 'obsidian-test-mocks/obsidian';
+import { App, MarkdownView, Menu, Notice } from 'obsidian-test-mocks/obsidian';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type TabbedSettings } from '../settings.js';
 import { SelectionMemory } from '../tabs/selection-memory.js';
@@ -2343,5 +2343,106 @@ describe('TabsBlock hidden editor copy', () => {
       expect(bodyRenders(renderer)).toStrictEqual(['first body']);
       block.unload();
     });
+  });
+});
+
+describe('tab command buttons', () => {
+  function commandBlock(source: string, run = vi.fn(() => true)) {
+    const app = App.createConfigured__().asOriginalType__();
+    const registry = {
+      listCommands: () => [],
+      findCommand: (id: string) => (id === 'missing' ? undefined : { id, name: `Action ${id}` }),
+      executeCommandById: run,
+    };
+    Object.defineProperty(app, 'commands', { value: registry, configurable: true });
+    const rendered: string[] = [];
+    const result = createBlock(
+      async (_app, markdown) => {
+        rendered.push(markdown);
+      },
+      source,
+      { app },
+    );
+    const button = result.container.querySelector<HTMLButtonElement>('.tabbed__command');
+    if (button === null) throw new Error('Missing command button');
+    return { ...result, button, run, rendered };
+  }
+
+  it('runs only on click without selecting or loading the inactive panel', async () => {
+    const { button, run, rendered, block } = commandBlock(
+      'tab: A\nFirst\ntab: B\nbutton:\n  - New | example:create\nSecond',
+    );
+    expect(button.closest('[role=tab]')).toBeNull();
+    expect(button.getAttribute('aria-label')).toContain('Action example:create');
+    expect(rendered).not.toContain('Second');
+    expect(run).not.toHaveBeenCalled();
+    button.click();
+    expect(run).toHaveBeenCalledExactlyOnceWith('example:create');
+    expect(block.selectedIndex).toBe(0);
+    await block.activate(1);
+    expect(rendered).toContain('Second');
+    expect(run).toHaveBeenCalledTimes(1);
+    block.unload();
+    button.click();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a menu with native names, custom names and unavailable entries', async () => {
+    const constructed = vi.spyOn(Menu.prototype, 'constructor2__');
+    const { button, run, block } = commandBlock(
+      'left\ntab: A\nbutton: 🔎\n  - one\n  - Custom | two\n  - missing\nBody',
+    );
+    expect(button.textContent).toBe('🔎');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    button.click();
+    const menu = constructed.mock.instances[0];
+    if (!(menu instanceof Menu)) throw new Error('Expected menu');
+    expect(menu.menuItems__.map((i) => i.title__)).toEqual(['Action one', 'Custom', 'missing']);
+    expect(menu.menuItems__[2]?.disabled).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    await menu.menuItems__[1]?.onClick__?.(new MouseEvent('click'));
+    expect(run).toHaveBeenCalledExactlyOnceWith('two');
+    menu.hide();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    button.click();
+    const hide = vi.spyOn(Menu.prototype, 'hide');
+    block.unload();
+    expect(hide).toHaveBeenCalledOnce();
+    await menu.menuItems__[0]?.onClick__?.(new MouseEvent('click'));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['missing', 'inactive', 'throws', 'unsupported', 'menu'])(
+    'reports %s commands without breaking the tab',
+    async (kind) => {
+      const notice = vi.spyOn(Notice.prototype, 'constructor__');
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { block, button, app } = commandBlock(
+        `tab: A\nbutton: Go\n  - ${kind}${kind === 'menu' ? '\n  - two' : ''}`,
+        vi.fn(() => {
+          if (kind === 'throws') throw new Error('Failed');
+          return false;
+        }),
+      );
+      if (kind === 'unsupported') Object.defineProperty(app, 'commands', { value: undefined });
+      if (kind === 'menu')
+        vi.spyOn(Menu.prototype, 'showAtPosition').mockImplementationOnce(() => {
+          throw new Error('menu unavailable');
+        });
+      button.click();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(notice).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalledOnce();
+      block.unload();
+    },
+  );
+
+  it('never promotes a virtual tab or fenced example into a command', () => {
+    for (const source of ['button:\n  - x', 'tab: A\n~~~text\nbutton:\n  - x\n~~~']) {
+      const { block, container } = createBlock(async () => undefined, source);
+      expect(container.querySelector('.tabbed__command')).toBeNull();
+      block.unload();
+    }
   });
 });

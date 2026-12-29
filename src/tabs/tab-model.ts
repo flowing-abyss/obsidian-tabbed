@@ -21,8 +21,24 @@ export interface TabsSyntaxSnapshot {
   readonly defaultOptions: EffectiveTabsOptions;
 }
 
+export interface ButtonCommand {
+  readonly label: string;
+  readonly id: string;
+}
+
+export interface TabButton {
+  readonly label: string;
+  readonly commands: readonly ButtonCommand[];
+}
+
+export interface ButtonSource extends TabButton {
+  readonly prefix: string;
+  readonly body: string;
+}
+
 export interface ExplicitTab {
   readonly kind: 'explicit';
+  readonly button?: ButtonSource;
   readonly range: SourceRange;
   readonly headerRange: SourceRange;
   readonly titleRange: SourceRange;
@@ -33,6 +49,7 @@ export interface ExplicitTab {
 
 export interface VirtualTab {
   readonly kind: 'virtual';
+  readonly button?: never;
   readonly reason: 'empty' | 'missing-separator';
   readonly range: SourceRange;
   readonly title: string;

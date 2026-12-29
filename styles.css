@@ -53,7 +53,17 @@
   flex-wrap: wrap;
 }
 
+.tabbed [class~='tabbed__pair'] {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+}
+
 .tabbed > [class~='tabbed__list'] > [class~='tabbed__tab'],
+.tabbed [class~='tabbed__pair'] > [class~='tabbed__command'],
+.tabbed [class~='tabbed__pair'] > [class~='tabbed__tab'],
 .tabbed > [class~='tabbed__list'] > [class~='tabbed__action'] {
   flex: 0 0 auto;
   min-width: var(--clickable-icon-size);
@@ -70,31 +80,78 @@
   box-shadow: none;
 }
 
-.tabbed > [class~='tabbed__list'] > [class~='tabbed__tab'].is-active {
+.tabbed
+  > [class~='tabbed__list']
+  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
   color: var(--text-normal);
   background: var(--background-primary);
   box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--interactive-accent);
 }
 
-.tabbed[class~='tabbed--bottom'] > [class~='tabbed__list'] > [class~='tabbed__tab'].is-active {
+.tabbed[class~='tabbed--bottom']
+  > [class~='tabbed__list']
+  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
   box-shadow: inset 0 var(--border-width) 0 var(--interactive-accent);
 }
 
-.tabbed[class~='tabbed--left'] > [class~='tabbed__list'] > [class~='tabbed__tab'].is-active {
+.tabbed[class~='tabbed--left']
+  > [class~='tabbed__list']
+  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
   box-shadow: inset calc(-1 * var(--border-width)) 0 0 var(--interactive-accent);
 }
 
-.tabbed[class~='tabbed--right'] > [class~='tabbed__list'] > [class~='tabbed__tab'].is-active {
+.tabbed[class~='tabbed--right']
+  > [class~='tabbed__list']
+  > :is([class~='tabbed__tab'].is-active, [class~='tabbed__pair']:has(> .is-active)) {
   box-shadow: inset var(--border-width) 0 0 var(--interactive-accent);
 }
 
+.tabbed [class~='tabbed__pair'] > [class~='tabbed__tab'] {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.tabbed [class~='tabbed__pair'] > [class~='tabbed__command'] {
+  position: relative;
+  min-width: var(--input-height);
+  max-width: var(--tabbed-title-max-width);
+}
+
+.tabbed [class~='tabbed__command']::after {
+  position: absolute;
+  inset-block: 22%;
+  inset-inline-end: 0;
+  width: var(--border-width);
+  content: '';
+  background: var(--background-modifier-border);
+}
+
+.tabbed [class~='tabbed__pair'] > :is([class~='tabbed__command'], [class~='tabbed__tab']) {
+  height: auto;
+  color: inherit;
+  border-radius: 0;
+}
+
+.tabbed [class~='tabbed__pair']:not(:has(> .is-active)) {
+  color: var(--text-muted);
+}
+
+.tabbed [class~='tabbed__pair'] > :is(:hover, [aria-expanded='true']) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.tabbed [class~='tabbed__pair'] > :focus-visible,
 .tabbed > [class~='tabbed__list'] > [class~='tabbed__tab']:focus-visible,
 .tabbed > [class~='tabbed__list'] > [class~='tabbed__action']:focus-visible {
   outline: var(--border-width) solid var(--background-modifier-border-focus);
   outline-offset: calc(-1 * var(--border-width));
 }
 
-.tabbed[class~='tabbed--limit-title-width'] > [class~='tabbed__list'] > [class~='tabbed__tab'] {
+.tabbed[class~='tabbed--limit-title-width']
+  > [class~='tabbed__list']
+  > :is([class~='tabbed__tab'], [class~='tabbed__pair']) {
   max-width: var(--tabbed-title-max-width);
 }
 
@@ -259,4 +316,42 @@
 .tabbed-columns [class~='tabbed-columns__fallback'] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.tabbed-editor-modal [class~='tabbed-button-editor'] {
+  padding: var(--size-4-2) var(--size-4-3);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+
+.tabbed-editor-modal [class~='tabbed-button-editor__summary'] {
+  color: var(--text-muted);
+  cursor: var(--cursor);
+}
+
+.tabbed-editor-modal [class~='tabbed-button-editor__row'],
+.tabbed-editor-modal [class~='tabbed-button-editor__label'] {
+  display: flex;
+  gap: var(--size-2-2);
+  align-items: center;
+  margin-block: var(--size-4-2);
+}
+
+.tabbed-editor-modal [class~='tabbed-button-editor__label'] {
+  justify-content: space-between;
+}
+
+.tabbed-editor-modal [class~='tabbed-button-editor__fields'] {
+  display: grid;
+  flex: 1;
+  gap: var(--size-2-2);
+  min-width: 0;
+  padding-block: var(--size-2-1);
+  overflow-wrap: anywhere;
+  font-size: var(--font-ui-small);
+}
+
+.tabbed-editor-modal [class~='tabbed-button-editor__fields'] > * {
+  min-width: 0;
+  width: 100%;
 }

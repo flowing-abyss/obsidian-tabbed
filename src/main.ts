@@ -149,7 +149,9 @@ export default class TabbedPlugin extends Plugin {
       authority,
       index,
       title: tab.title,
-      content: tab.content,
+      content: tab.button?.body ?? tab.content,
+      ...(tab.button === undefined ? {} : { button: tab.button }),
+      ending: block.document.preferredLineEnding,
       sourcePath: block.sourcePath,
     });
   }

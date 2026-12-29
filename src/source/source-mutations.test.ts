@@ -512,3 +512,25 @@ describe('moveBetweenBlocks', () => {
     expect(editor.getValue()).toBe(original);
   });
 });
+
+it('moves a command button between blocks with its Markdown', () => {
+  const source = firstBlock.replace('alpha', 'button: Open\n  - x:open\nalpha');
+  const editor = new RealisticEditor(`${source}\n${secondBlock}`);
+  const result = moveBetweenBlocks(locatorAt(editor, source), locatorAt(editor, secondBlock), 0, 1);
+  expect(result).toMatchObject({
+    ok: true,
+    to: {
+      block: {
+        document: {
+          tabs: [
+            { title: 'X' },
+            {
+              title: 'A',
+              button: { label: 'Open', commands: [{ id: 'x:open' }], body: 'alpha\n' },
+            },
+          ],
+        },
+      },
+    },
+  });
+});

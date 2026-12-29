@@ -169,6 +169,7 @@ describe('showTabMenu', () => {
 
     expect(menu.menuItems__.map((candidate) => candidate.title__)).toStrictEqual([
       'Add tab',
+      'Edit tab',
       'Delete tab',
       'Copy tab',
       'Paste tab',
@@ -549,4 +550,24 @@ describe('tab menu mutations', () => {
     expect(log).toHaveBeenCalledTimes(1);
     block.unload();
   });
+});
+
+it('copies the exact command list with the tab', async () => {
+  const copied = clipboard({});
+  const source = 'tab: A\nbutton: +\n  - New | example:create\nalpha\n';
+  const { block } = await sourceBlock(source);
+  await click(openMenu(block), 'Copy tab');
+  expect(copied.writeText).toHaveBeenCalledExactlyOnceWith(source);
+  block.unload();
+});
+
+it('edits the right-clicked tab even with no end action', async () => {
+  const { block } = await sourceBlock(
+    'action-none\ntab: A\nalpha\ntab: B\nbutton:\n  - example:x\nbeta',
+  );
+  const edit = vi.spyOn(block, 'editTab');
+  await click(openMenu(block, 1), 'Edit tab');
+  expect(edit).toHaveBeenCalledExactlyOnceWith(1);
+  expect(block.selectedIndex).toBe(0);
+  block.unload();
 });

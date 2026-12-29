@@ -231,6 +231,11 @@ export function showTabMenu({ block, index, event, getSettings }: TabMenuRequest
       });
     });
     menu.addItem((menuItem) => {
+      menuItem.setTitle('Edit tab').onClick(() => {
+        block.editTab(index);
+      });
+    });
+    menu.addItem((menuItem) => {
       menuItem.setTitle('Delete tab').onClick(() => {
         deleteClickedTab(block, index, getSettings);
       });

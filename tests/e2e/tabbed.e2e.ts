@@ -1,5 +1,6 @@
 import { browser, expect } from '@wdio/globals';
 import { afterEach, beforeEach, describe, it } from 'mocha';
+import type { Plugin } from 'obsidian';
 import { obsidianPage } from 'wdio-obsidian-service';
 import { Key } from 'webdriverio';
 
@@ -714,5 +715,91 @@ describe('Tabbed in a real Obsidian vault', () => {
     await browser.executeObsidianCommand('markdown:toggle-preview');
     await browser.waitUntil(async () => (await copies()).editor.active.length === 2);
     expect((await copies()).editor).toMatchObject({ panels: 2, active: outerAndNested });
+  });
+});
+
+describe('Tab command buttons', () => {
+  const path = 'Tab Buttons E2E.md';
+  beforeEach(async () => {
+    await obsidianPage.resetVault();
+    await browser.executeObsidian(({ app }) => {
+      const plugin = app.plugins.plugins['tabbed'] as unknown as Plugin;
+      document.body.dataset['tabbedRuns'] = '';
+      for (const id of ['button-first', 'button-second']) {
+        plugin.addCommand({
+          id,
+          name: `Test ${id}`,
+          callback: () => {
+            document.body.dataset['tabbedRuns'] += id;
+          },
+        });
+      }
+    });
+    await obsidianPage.openFile(path);
+    const mode = await browser.executeObsidian(({ app, obsidian }) =>
+      app.workspace.getActiveViewOfType(obsidian.MarkdownView)?.getMode(),
+    );
+    if (mode === 'preview') await browser.executeObsidianCommand('markdown:toggle-preview');
+    await browser.executeObsidian(({ app, obsidian }) => {
+      app.workspace
+        .getActiveViewOfType(obsidian.MarkdownView)
+        ?.editor.setCursor({ line: 0, ch: 0 });
+    });
+    await browser.waitUntil(async () => (await visibleElements('.tabbed__command')).length === 2);
+  });
+
+  afterEach(async () => {
+    await browser.executeObsidian(({ app }) => {
+      const plugin = app.plugins.plugins['tabbed'] as unknown as Plugin;
+      plugin.removeCommand('button-first');
+      plugin.removeCommand('button-second');
+      delete document.body.dataset['tabbedRuns'];
+    });
+  });
+
+  it('runs one command or a menu choice without changing the selected tab', async () => {
+    const root = await rootAt(0);
+    const runs = async () => browser.execute(() => document.body.dataset['tabbedRuns']);
+    expect(await runs()).toBe('');
+    await root.$('.tabbed__command').click();
+    await browser.waitUntil(async () => (await runs()) === 'button-first');
+    await root.$('[aria-haspopup="menu"]').click();
+    const item = browser.$(
+      '//div[contains(@class,"menu-item-title") and normalize-space(.)="Second item"]',
+    );
+    await item.waitForDisplayed();
+    expect(await runs()).toBe('button-first');
+    await item.click();
+    await browser.waitUntil(async () => (await runs()) === 'button-firstbutton-second');
+    await expect(await activePanel(root)).toHaveText('Home panel.');
+    expect(await panels(root)).toHaveLength(1);
+    await root.$('[role="tab"][data-tab-index="2"]').click();
+    await expect(await activePanel(root)).toHaveText('Tools panel.');
+    expect(await runs()).toBe('button-firstbutton-second');
+  });
+
+  it('adds a button through search and saves the command ID in Markdown', async () => {
+    const root = await rootAt(0);
+    await root.$('[role="tab"][data-tab-index="0"]').click();
+    await root.$('[data-tab-action="edit"]').click();
+    const modal = browser.$('.tabbed-editor-modal');
+    await modal.waitForDisplayed();
+    await modal.$('.tabbed-button-editor__summary').click();
+    await modal.$('[aria-label="Button label"]').setValue('Go');
+    await modal.$('[aria-label="Add command"]').click();
+    await browser.$('.prompt-input').setValue('Test button-second');
+    const result = browser.$('.suggestion-item.is-selected');
+    await expect(result).toHaveText(expect.stringContaining('Test button-second'));
+    await result.click();
+    await modal.$('[aria-label="Command label"]').setValue('Choose');
+    await browser.keys('Escape');
+    await modal.waitForExist({ reverse: true });
+    await browser.waitUntil(async () =>
+      (await obsidianPage.read(path)).includes(
+        'tab: Home\nbutton: Go\n  - Choose | tabbed:button-second\nHome panel.',
+      ),
+    );
+    await browser.waitUntil(async () => (await visibleElements('.tabbed__command')).length === 3);
+    await expect((await rootAt(0)).$('.tabbed__command')).toHaveText('Go');
   });
 });

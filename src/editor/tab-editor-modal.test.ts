@@ -1,8 +1,10 @@
 import type { EditorPosition, Editor as ObsidianEditor } from 'obsidian';
+import { FuzzySuggestModal } from 'obsidian';
 import { App, Editor, FileSystemAdapter, Notice } from 'obsidian-test-mocks/obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type TabbedSettings } from '../settings.js';
 import { SourceLocator } from '../source/source-locator.js';
+import { parseButton } from '../tabs/tab-button.js';
 import type { TextSelection, TextTransformInput, TextTransformResult } from './text-transforms.js';
 
 type Transform = (input: TextTransformInput) => TextTransformResult;
@@ -611,5 +613,111 @@ describe('TabEditorModal conflict and ownership boundaries', () => {
 
     expect(transaction).not.toHaveBeenCalled();
     expect(editor.destroyed).toBe(1);
+  });
+});
+
+describe('tab button editing', () => {
+  function input(modal: TabEditorModal, label: string, text: string) {
+    const field = modal.contentEl.querySelector<HTMLInputElement>(`[aria-label="${label}"]`);
+    if (field === null) throw new Error(`Missing ${label}`);
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function clickControl(modal: TabEditorModal, label: string) {
+    const button = modal.contentEl.querySelector<HTMLButtonElement>(
+      `[aria-label="${label}"]:not(:disabled)`,
+    );
+    if (button === null) throw new Error(`Missing ${label}`);
+    button.click();
+  }
+
+  it('saves label, alias and order separately from body edits, then removes the last action', async () => {
+    const source = new RealisticEditor(block);
+    const modal = openModal(source);
+    modal.onClose();
+    Object.defineProperty(modal.app, 'commands', {
+      value: {
+        listCommands: () => [],
+        findCommand: (id: string) => ({ id, name: 'Registered' }),
+        executeCommandById: () => true,
+      },
+    });
+    modal.openFor({
+      ...request(source),
+      button: parseButton('button: Add\n  - example:x\n  - example:y\nalpha'),
+    });
+    expect(currentEditor().value).toBe('alpha');
+    input(modal, 'Button label', '🔎');
+    input(modal, 'Command label', 'One');
+    clickControl(modal, 'Move down');
+    await modal.save();
+    expect(source.getValue()).toContain(
+      'tab: A\nbutton: 🔎\n  - example:y\n  - One | example:x\nalpha\n',
+    );
+    clickControl(modal, 'Move up');
+    clickControl(modal, 'Remove command');
+    await modal.save();
+    expect(source.getValue()).toContain('button: 🔎\n  - example:y\nalpha');
+    clickControl(modal, 'Remove command');
+    currentEditor().change('changed');
+    modal.onClose();
+    await flushQueue();
+    expect(source.getValue()).toBe(block.replace('alpha', 'changed'));
+  });
+
+  it('adds a registered ID with the picker and protects a body starting with an indented list', async () => {
+    const source = new RealisticEditor(block);
+    const modal = openModal(source);
+    const command = { id: 'example:create', name: 'Create example' };
+    Object.defineProperty(modal.app, 'commands', {
+      value: {
+        listCommands: () => [command],
+        findCommand: () => command,
+        executeCommandById: () => true,
+      },
+    });
+    const show = vi.spyOn(FuzzySuggestModal.prototype, 'open').mockImplementation(() => undefined);
+    clickControl(modal, 'Add command');
+    const picker = show.mock.instances[0] as FuzzySuggestModal<typeof command>;
+    expect(picker.getItems()).toEqual([command]);
+    expect(picker.getItemText(command)).toContain(command.name);
+    picker.onChooseItem(command, new MouseEvent('click'));
+    currentEditor().change('  - regular list');
+    await modal.save();
+    expect(source.getValue()).toContain('button:\n  - example:create\n\n  - regular list');
+    modal.dispose();
+  });
+
+  it('holds a pending autosave while editing commands to avoid unmounting the picker', async () => {
+    vi.useFakeTimers();
+    try {
+      const source = new RealisticEditor(block);
+      const modal = openModal(source, 15);
+      currentEditor().change('updated');
+      const field = modal.contentEl.querySelector('[aria-label="Button label"]');
+      field?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(30);
+      expect(source.getValue()).toBe(block);
+      modal.contentEl
+        .querySelector('.tabbed-editor-modal__title')
+        ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(30);
+      expect(source.getValue()).toContain('updated');
+      modal.onClose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports an unavailable command picker without changing Markdown', () => {
+    const source = new RealisticEditor(block);
+    const modal = openModal(source);
+    Object.defineProperty(modal.app, 'commands', { value: undefined });
+    const notice = vi.spyOn(Notice.prototype, 'constructor__');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    clickControl(modal, 'Add command');
+    expect(notice).toHaveBeenCalledOnce();
+    modal.onClose();
+    expect(source.getValue()).toBe(block);
   });
 });

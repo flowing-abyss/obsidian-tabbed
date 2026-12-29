@@ -6,6 +6,7 @@ import {
   type FenceState,
   type Line,
 } from '../source/fenced-lines.js';
+import { parseButton } from './tab-button.js';
 import type {
   EffectiveTabsOptions,
   LineEnding,
@@ -121,14 +122,17 @@ function explicitTabs(source: string, headers: readonly Header[]): ParsedTab[] {
   return headers.map((header, index) => {
     const to = headers[index + 1]?.line.from ?? source.length;
     const contentRange = range(header.line.to, to);
+    const content = source.slice(contentRange.from, contentRange.to);
+    const button = parseButton(content);
     return {
       kind: 'explicit',
+      ...(button.commands.length === 0 ? {} : { button }),
       range: range(header.line.from, to),
       headerRange: range(header.line.from, header.line.to),
       titleRange: header.titleRange,
       contentRange,
       title: source.slice(header.titleRange.from, header.titleRange.to),
-      content: source.slice(contentRange.from, contentRange.to),
+      content,
     };
   });
 }
